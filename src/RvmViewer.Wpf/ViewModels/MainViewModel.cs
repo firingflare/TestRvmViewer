@@ -38,6 +38,7 @@ namespace RvmViewer.Wpf.ViewModels
 
         private EncodingOption _selectedEncoding;
         private QualityOption _selectedQuality;
+        private TextMatrixLayout _selectedMatrixLayout = TextMatrixLayout.Auto;
         private Geometry3D _highlightGeometry;
         private NodeViewModel _selectedNode;
         private string _statusText = "RVM 파일을 열거나 창에 끌어다 놓으세요.";
@@ -107,6 +108,16 @@ namespace RvmViewer.Wpf.ViewModels
         public PhongMaterial HighlightMaterial { get; }
         public IReadOnlyList<EncodingOption> Encodings { get; }
         public IReadOnlyList<QualityOption> Qualities { get; }
+
+        public IReadOnlyList<TextMatrixLayout> MatrixLayouts { get; } =
+            new[] { TextMatrixLayout.Auto, TextMatrixLayout.RowMajor, TextMatrixLayout.ColumnMajor };
+
+        /// <summary>텍스트 RVM 의 행렬 표기 방식. 형상 위치/방향이 엉뚱하면 바꾼 뒤 다시 여세요.</summary>
+        public TextMatrixLayout SelectedMatrixLayout
+        {
+            get { return _selectedMatrixLayout; }
+            set { SetProperty(ref _selectedMatrixLayout, value); }
+        }
 
         public EncodingOption SelectedEncoding
         {
@@ -279,7 +290,8 @@ namespace RvmViewer.Wpf.ViewModels
 
             try
             {
-                var result = await Task.Run(() => LoadCore(path, encoding, toleranceRatio, progress));
+                var layout = SelectedMatrixLayout;
+            var result = await Task.Run(() => LoadCore(path, encoding, toleranceRatio, layout, progress));
                 ShowResult(path, result);
             }
             catch (RvmFormatException ex)
@@ -302,11 +314,13 @@ namespace RvmViewer.Wpf.ViewModels
             }
         }
 
-        private LoadResult LoadCore(string path, Encoding encoding, float toleranceRatio, IProgress<double> progress)
+        private LoadResult LoadCore(string path, Encoding encoding, float toleranceRatio, TextMatrixLayout layout,
+                                    IProgress<double> progress)
         {
             var sw = Stopwatch.StartNew();
-            var file = RvmReader.ReadFile(path, new RvmReaderOptions { Encoding = encoding });
-            Log(string.Format("파싱 {0:N0} ms - HEAD v{1} '{2}', MODL '{3}'", sw.ElapsedMilliseconds, file.Header.Version, file.Header.Info, file.ModelName));
+            var file = RvmReader.ReadFile(path, new RvmReaderOptions { Encoding = encoding, TextMatrixLayout = layout });
+            Log(string.Format("파싱 {0:N0} ms - 형식 {1}, HEAD v{2} '{3}', MODL '{4}' / '{5}'", sw.ElapsedMilliseconds,
+                file.Format, file.Header.Version, file.Header.Info, file.ModelProject, file.ModelName));
             Log("청크: " + string.Join(", ", file.ChunkCounts.OrderBy(k => k.Key).Select(k => k.Key + "=" + k.Value.ToString("N0"))));
             Log(string.Format("그룹 {0:N0}, 루트 {1}, CNTB 버전 [{2}], PRIM 버전 [{3}]",
                 file.AllGroups.Count, file.Roots.Count,

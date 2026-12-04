@@ -26,7 +26,7 @@ namespace RvmDump
             _args = args;
             if (args.Length == 0 || args[0] == "-h" || args[0] == "--help")
             {
-                Console.WriteLine("RvmDump <file.rvm> [--att file.att] [--obj out.obj] [--tree depth] [--encoding 949|utf-8]");
+                Console.WriteLine("RvmDump <file.rvm> [--att file.att] [--obj out.obj] [--tree depth] [--encoding 949|utf-8] [--matrix auto|rowmajor|columnmajor]");
                 Console.WriteLine("RvmDump --make-sample <out.rvm>   (뷰어 동작 확인용 샘플 RVM/ATT 생성)");
                 return 1;
             }
@@ -47,6 +47,8 @@ namespace RvmDump
             var options = new RvmReaderOptions();
             string enc = Arg("--encoding");
             if (enc != null) options.Encoding = TextEncodings.Get(enc);
+            string layout = Arg("--matrix");
+            if (layout != null) options.TextMatrixLayout = (TextMatrixLayout)Enum.Parse(typeof(TextMatrixLayout), layout, true);
 
             if (attPath == null)
             {
@@ -69,6 +71,7 @@ namespace RvmDump
             long parseMs = sw.ElapsedMilliseconds;
 
             Console.WriteLine("== {0} ({1:N0} bytes, 파싱 {2:N0} ms)", Path.GetFileName(rvmPath), new FileInfo(rvmPath).Length, parseMs);
+            Console.WriteLine("형식  " + file.Format);
             Console.WriteLine("HEAD  v{0}  info='{1}'  date='{2}'  user='{3}'  encoding='{4}'",
                 file.Header.Version, file.Header.Info, file.Header.Date, file.Header.User, file.Header.Encoding);
             Console.WriteLine("MODL  v{0}  project='{1}'  name='{2}'", file.ModelVersion, file.ModelProject, file.ModelName);

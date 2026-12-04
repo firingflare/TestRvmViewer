@@ -3,16 +3,21 @@ using System.Text;
 
 namespace RvmViewer.Core.Parsing
 {
-    /// <summary>RVM은 빅엔디언 32비트 워드 단위 포맷입니다. 파일 전체를 메모리에 올려 읽습니다.</summary>
+    /// <summary>
+    /// RVM 바이너리는 32비트 워드 단위 포맷입니다 (보통 빅엔디언, 일부 내보내기 도구는 리틀엔디언).
+    /// 파일 전체를 메모리에 올려 읽습니다.
+    /// </summary>
     internal sealed class BigEndianReader
     {
         private readonly byte[] _data;
         private readonly Encoding _encoding;
+        private readonly bool _littleEndian;
 
-        public BigEndianReader(byte[] data, Encoding encoding)
+        public BigEndianReader(byte[] data, Encoding encoding, bool littleEndian = false)
         {
             _data = data;
             _encoding = encoding;
+            _littleEndian = littleEndian;
         }
 
         public long Position { get; set; }
@@ -58,6 +63,8 @@ namespace RvmViewer.Core.Parsing
         private uint Word(long p)
         {
             int i = (int)p;
+            if (_littleEndian)
+                return ((uint)_data[i + 3] << 24) | ((uint)_data[i + 2] << 16) | ((uint)_data[i + 1] << 8) | _data[i];
             return ((uint)_data[i] << 24) | ((uint)_data[i + 1] << 16) | ((uint)_data[i + 2] << 8) | _data[i + 3];
         }
 

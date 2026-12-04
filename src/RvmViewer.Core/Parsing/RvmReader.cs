@@ -20,6 +20,9 @@ namespace RvmViewer.Core.Parsing
 
         /// <summary>경고 메시지 최대 보관 개수 (같은 문제가 수만 번 반복되는 경우 대비).</summary>
         public int MaxWarnings { get; set; } = 500;
+
+        /// <summary>텍스트 RVM 의 PRIM 행렬 표기 방식. 형상이 엉뚱하게 배치되면 바꿔 보세요.</summary>
+        public TextMatrixLayout TextMatrixLayout { get; set; } = TextMatrixLayout.Auto;
     }
 
     /// <summary>
@@ -29,7 +32,7 @@ namespace RvmViewer.Core.Parsing
     /// </summary>
     public sealed class RvmReader
     {
-        private static readonly HashSet<string> KnownChunks = new HashSet<string>
+        internal static readonly HashSet<string> KnownChunks = new HashSet<string>
         {
             "HEAD", "MODL", "CNTB", "CNTE", "PRIM", "OBST", "INSU", "COLR", "END:",
         };
@@ -49,14 +52,20 @@ namespace RvmViewer.Core.Parsing
 
         public RvmFile Read(byte[] data, string path = "")
         {
-            _r = new BigEndianReader(data, _options.Encoding);
-            _file = new RvmFile { FilePath = path };
+            var format = DetectFormat(data);
+            if (format == RvmFileFormat.Text)
+                return new TextRvmReader(_options).Read(data, path);
+            if (format != RvmFileFormat.BinaryBigEndian && format != RvmFileFormat.BinaryLittleEndian)
+                throw new RvmFormatException(DescribeUnsupported(format, data), 0);
+
+            _r = new BigEndianReader(data, _options.Encoding, format == RvmFileFormat.BinaryLittleEndian);
+            _file = new RvmFile { FilePath = path, Format = format };
             _warningCount = 0;
 
             uint nextOffset;
             string id = ReadChunkHeader(out nextOffset);
             if (id != "HEAD")
-                throw new RvmFormatException("RVM 파일이 아닙니다. 첫 청크가 HEAD가 아니라 '" + Printable(id) + "' 입니다.", 0);
+                throw new RvmFormatException("첫 청크가 HEAD가 아니라 '" + Printable(id) + "' 입니다. 파일 앞부분: " + HexPreview(data, 32), 0);
             ParseHead();
 
             var stack = new Stack<RvmGroup>();
@@ -154,6 +163,70 @@ namespace RvmViewer.Core.Parsing
             return _file;
         }
 
+        // ---------------------------------------------------------------- format detection
+
+        /// <summary>파일 앞부분으로 RVM 형식을 판별합니다.</summary>
+        public static RvmFileFormat DetectFormat(byte[] data)
+        {
+            if (data.Length < 16) return RvmFileFormat.Unknown;
+
+            // 바이너리: 'H','E','A','D' 가 각각 32비트 워드에 들어 있음
+            if (IsWordChars(data, false, "HEAD")) return RvmFileFormat.BinaryBigEndian;
+            if (IsWordChars(data, true, "HEAD")) return RvmFileFormat.BinaryLittleEndian;
+
+            // 텍스트: BOM/공백 뒤에 "HEAD" 글자
+            int i = 0;
+            if (data.Length >= 3 && data[0] == 0xEF && data[1] == 0xBB && data[2] == 0xBF) i = 3;
+            while (i < data.Length && (data[i] == ' ' || data[i] == '\t' || data[i] == '\r' || data[i] == '\n')) i++;
+            if (i + 4 <= data.Length && data[i] == 'H' && data[i + 1] == 'E' && data[i + 2] == 'A' && data[i + 3] == 'D')
+                return RvmFileFormat.Text;
+
+            if (data[0] == 0x1F && data[1] == 0x8B) return RvmFileFormat.GZip;
+            if (data[0] == 'P' && data[1] == 'K') return RvmFileFormat.Zip;
+            return RvmFileFormat.Unknown;
+        }
+
+        private static bool IsWordChars(byte[] data, bool littleEndian, string text)
+        {
+            for (int k = 0; k < text.Length; k++)
+            {
+                int i = k * 4;
+                uint w = littleEndian
+                    ? ((uint)data[i + 3] << 24) | ((uint)data[i + 2] << 16) | ((uint)data[i + 1] << 8) | data[i]
+                    : ((uint)data[i] << 24) | ((uint)data[i + 1] << 16) | ((uint)data[i + 2] << 8) | data[i + 3];
+                if (w != text[k]) return false;
+            }
+            return true;
+        }
+
+        private static string DescribeUnsupported(RvmFileFormat format, byte[] data)
+        {
+            string head = " 파일 앞부분: " + HexPreview(data, 32);
+            switch (format)
+            {
+                case RvmFileFormat.GZip:
+                    return "gzip으로 압축된 파일입니다. 압축을 푼 뒤 여세요." + head;
+                case RvmFileFormat.Zip:
+                    return "zip으로 압축된 파일입니다. 압축을 푼 뒤 여세요." + head;
+                default:
+                    return "알 수 없는 형식입니다 (RVM HEAD 청크를 찾지 못함)." + head;
+            }
+        }
+
+        /// <summary>앞부분 바이트를 16진수 + ASCII 로 표시 (진단용).</summary>
+        public static string HexPreview(byte[] data, int count)
+        {
+            int n = System.Math.Min(count, data.Length);
+            var hex = new StringBuilder();
+            var asc = new StringBuilder();
+            for (int i = 0; i < n; i++)
+            {
+                hex.Append(data[i].ToString("X2")).Append(' ');
+                asc.Append(data[i] >= 32 && data[i] < 127 ? (char)data[i] : '.');
+            }
+            return "[" + hex.ToString().TrimEnd() + "] \"" + asc + "\"";
+        }
+
         // ---------------------------------------------------------------- chunks
 
         private void ParseHead()
@@ -196,8 +269,6 @@ namespace RvmViewer.Core.Parsing
             _file.Colors[colorIndex] = color & 0xFFFFFF;
         }
 
-        private Vector2 ReadVector2() => new Vector2(_r.ReadSingle(), _r.ReadSingle());
-
         private Vector3 ReadVector3() => new Vector3(_r.ReadSingle(), _r.ReadSingle(), _r.ReadSingle());
 
         private RvmPrimitive ParsePrimitive(string chunkId)
@@ -218,70 +289,11 @@ namespace RvmViewer.Core.Parsing
             var bmin = ReadVector3();
             var bmax = ReadVector3();
 
-            RvmPrimitive prim;
-            switch ((RvmPrimitiveKind)kind)
+            var prim = PrimitiveFactory.Create((RvmPrimitiveKind)kind, new BinarySource(_r));
+            if (prim == null)
             {
-                case RvmPrimitiveKind.Pyramid:
-                    prim = new RvmPyramid
-                    {
-                        Bottom = ReadVector2(),
-                        Top = ReadVector2(),
-                        Offset = ReadVector2(),
-                        Height = _r.ReadSingle(),
-                    };
-                    break;
-                case RvmPrimitiveKind.Box:
-                    prim = new RvmBox { Lengths = ReadVector3() };
-                    break;
-                case RvmPrimitiveKind.RectangularTorus:
-                    prim = new RvmRectangularTorus
-                    {
-                        InnerRadius = _r.ReadSingle(),
-                        OuterRadius = _r.ReadSingle(),
-                        Height = _r.ReadSingle(),
-                        Angle = _r.ReadSingle(),
-                    };
-                    break;
-                case RvmPrimitiveKind.CircularTorus:
-                    prim = new RvmCircularTorus
-                    {
-                        Offset = _r.ReadSingle(),
-                        Radius = _r.ReadSingle(),
-                        Angle = _r.ReadSingle(),
-                    };
-                    break;
-                case RvmPrimitiveKind.EllipticalDish:
-                    prim = new RvmEllipticalDish { BaseRadius = _r.ReadSingle(), Height = _r.ReadSingle() };
-                    break;
-                case RvmPrimitiveKind.SphericalDish:
-                    prim = new RvmSphericalDish { BaseRadius = _r.ReadSingle(), Height = _r.ReadSingle() };
-                    break;
-                case RvmPrimitiveKind.Snout:
-                    prim = new RvmSnout
-                    {
-                        RadiusBottom = _r.ReadSingle(),
-                        RadiusTop = _r.ReadSingle(),
-                        Height = _r.ReadSingle(),
-                        Offset = ReadVector2(),
-                        BottomShear = ReadVector2(),
-                        TopShear = ReadVector2(),
-                    };
-                    break;
-                case RvmPrimitiveKind.Cylinder:
-                    prim = new RvmCylinder { Radius = _r.ReadSingle(), Height = _r.ReadSingle() };
-                    break;
-                case RvmPrimitiveKind.Sphere:
-                    prim = new RvmSphere { Diameter = _r.ReadSingle() };
-                    break;
-                case RvmPrimitiveKind.Line:
-                    prim = new RvmLine { A = _r.ReadSingle(), B = _r.ReadSingle() };
-                    break;
-                case RvmPrimitiveKind.FacetGroup:
-                    prim = ParseFacetGroup();
-                    break;
-                default:
-                    Warn("알 수 없는 프리미티브 종류 " + kind + " (offset 0x" + start.ToString("X8") + ") - 건너뜁니다.");
-                    return null;
+                Warn("알 수 없는 프리미티브 종류 " + kind + " (offset 0x" + start.ToString("X8") + ") - 건너뜁니다.");
+                return null;
             }
 
             prim.ChunkId = chunkId;
@@ -292,38 +304,24 @@ namespace RvmViewer.Core.Parsing
             return prim;
         }
 
-        private RvmFacetGroup ParseFacetGroup()
+        private sealed class BinarySource : IPrimitiveSource
         {
-            var fg = new RvmFacetGroup();
-            uint polygons = _r.ReadUInt32();
-            CheckCount(polygons, "polygon");
-            for (uint p = 0; p < polygons; p++)
-            {
-                var poly = new RvmPolygon();
-                uint contours = _r.ReadUInt32();
-                CheckCount(contours, "contour");
-                for (uint c = 0; c < contours; c++)
-                {
-                    var contour = new RvmContour();
-                    uint vertices = _r.ReadUInt32();
-                    CheckCount(vertices, "vertex");
-                    for (uint v = 0; v < vertices; v++)
-                    {
-                        contour.Positions.Add(ReadVector3());
-                        contour.Normals.Add(ReadVector3());
-                    }
-                    poly.Contours.Add(contour);
-                }
-                fg.Polygons.Add(poly);
-            }
-            return fg;
-        }
+            private readonly BigEndianReader _r;
 
-        private void CheckCount(uint n, string what)
-        {
-            // 남은 바이트로 불가능한 개수라면 포맷이 어긋난 것
-            if (n > (_r.Length - _r.Position) / 4)
-                throw new RvmFormatException("FacetGroup " + what + " 개수가 비정상입니다: " + n, _r.Position - 4);
+            public BinarySource(BigEndianReader r)
+            {
+                _r = r;
+            }
+
+            public float ReadFloat() => _r.ReadSingle();
+            public uint ReadUInt() => _r.ReadUInt32();
+
+            public void CheckCount(uint n, string what)
+            {
+                // 남은 바이트로 불가능한 개수라면 포맷이 어긋난 것
+                if (n > (_r.Length - _r.Position) / 4)
+                    throw new RvmFormatException("FacetGroup " + what + " 개수가 비정상입니다: " + n, _r.Position - 4);
+            }
         }
 
         // ---------------------------------------------------------------- chunk header / resync

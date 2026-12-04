@@ -51,6 +51,9 @@
                 <TextBlock Text="  품질 " VerticalAlignment="Center" />
                 <ComboBox Width="100" ItemsSource="{Binding Qualities}" SelectedItem="{Binding SelectedQuality}"
                           DisplayMemberPath="Name" ToolTip="곡면 분할 정밀도. 다음에 여는 파일부터 적용됩니다." />
+                <TextBlock Text="  텍스트 RVM 행렬 " VerticalAlignment="Center" />
+                <ComboBox Width="100" ItemsSource="{Binding MatrixLayouts}" SelectedItem="{Binding SelectedMatrixLayout}"
+                          ToolTip="텍스트 RVM 에서 형상 위치/방향이 이상하면 RowMajor 또는 ColumnMajor 로 바꾼 뒤 다시 여세요." />
             </ToolBar>
         </ToolBarTray>
 

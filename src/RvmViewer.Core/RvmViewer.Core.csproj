@@ -52,8 +52,10 @@
     <Compile Include="Model\RvmModel.cs" />
     <Compile Include="Parsing\AttReader.cs" />
     <Compile Include="Parsing\BigEndianReader.cs" />
+    <Compile Include="Parsing\PrimitiveFactory.cs" />
     <Compile Include="Parsing\RvmReader.cs" />
     <Compile Include="Parsing\TextEncodings.cs" />
+    <Compile Include="Parsing\TextRvmReader.cs" />
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
 </Project>

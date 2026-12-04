@@ -66,6 +66,9 @@ RvmDump.exe --make-sample D:\temp\sample.rvm
 
 ## RVM 포맷 지원 현황
 
+- 파일 형식 자동 판별: **바이너리(빅/리틀 엔디언)**, **텍스트(ASCII) RVM** (TRIBON 내보내기)
+- 텍스트 RVM 의 PRIM 행렬은 줄 구조로 표기 방식을 판단합니다 (4개씩 3줄 → 행 우선 `[R|t]`, 3개씩 4줄 → 열 우선).
+  형상 위치나 방향이 이상하면 도구 모음의 "텍스트 RVM 행렬"을 RowMajor / ColumnMajor 로 바꾼 뒤 다시 여세요.
 - 청크: `HEAD`, `MODL`, `CNTB`/`CNTE`(계층), `PRIM`, `OBST`, `INSU`, `COLR`, `END:`
 - 프리미티브: Pyramid, Box, RectangularTorus, CircularTorus, EllipticalDish, SphericalDish, Snout(오프셋·전단 포함), Cylinder, Sphere, FacetGroup
 - 버전 차이로 청크 뒤에 모르는 필드가 있으면 다음 청크 헤더를 찾아 **재동기화**하고 경고를 남깁니다.

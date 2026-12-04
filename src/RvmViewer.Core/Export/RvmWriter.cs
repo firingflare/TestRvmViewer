@@ -11,11 +11,25 @@ namespace RvmViewer.Core.Export
     public sealed class RvmWriter
     {
         private readonly MemoryStream _ms = new MemoryStream();
+        private readonly bool _littleEndian;
+
+        public RvmWriter(bool littleEndian = false)
+        {
+            _littleEndian = littleEndian;
+        }
 
         public byte[] ToArray() => _ms.ToArray();
 
         public RvmWriter U32(uint v)
         {
+            if (_littleEndian)
+            {
+                _ms.WriteByte((byte)v);
+                _ms.WriteByte((byte)(v >> 8));
+                _ms.WriteByte((byte)(v >> 16));
+                _ms.WriteByte((byte)(v >> 24));
+                return this;
+            }
             _ms.WriteByte((byte)(v >> 24));
             _ms.WriteByte((byte)(v >> 16));
             _ms.WriteByte((byte)(v >> 8));

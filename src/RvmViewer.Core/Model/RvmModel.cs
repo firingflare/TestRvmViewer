@@ -4,10 +4,21 @@ using System.Numerics;
 
 namespace RvmViewer.Core.Model
 {
+    public enum RvmFileFormat
+    {
+        Unknown,
+        BinaryBigEndian,
+        BinaryLittleEndian,
+        Text,
+        GZip,
+        Zip,
+    }
+
     /// <summary>RVM 파일 전체를 표현합니다.</summary>
     public sealed class RvmFile
     {
         public string FilePath { get; set; } = "";
+        public RvmFileFormat Format { get; set; }
         public RvmHeader Header { get; } = new RvmHeader();
         public string ModelProject { get; set; } = "";
         public string ModelName { get; set; } = "";
