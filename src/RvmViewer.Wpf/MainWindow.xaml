@@ -1,0 +1,194 @@
+<Window x:Class="RvmViewer.Wpf.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:hx="http://helix-toolkit.org/wpf/SharpDX"
+        xmlns:vm="clr-namespace:RvmViewer.Wpf.ViewModels"
+        Title="{Binding Title}"
+        Width="1600" Height="950"
+        AllowDrop="True"
+        Drop="Window_Drop"
+        DragOver="Window_DragOver">
+
+    <Window.InputBindings>
+        <KeyBinding Key="O" Modifiers="Control" Command="{Binding OpenRvmCommand}" />
+        <KeyBinding Key="F" Command="{Binding ZoomSelectedCommand}" />
+        <KeyBinding Key="Home" Command="{Binding ZoomExtentsCommand}" />
+        <KeyBinding Key="Escape" Command="{Binding ClearSelectionCommand}" />
+    </Window.InputBindings>
+
+    <DockPanel>
+        <!-- 메뉴 -->
+        <Menu DockPanel.Dock="Top">
+            <MenuItem Header="파일(_F)">
+                <MenuItem Header="RVM 열기(_O)..." InputGestureText="Ctrl+O" Command="{Binding OpenRvmCommand}" />
+                <MenuItem Header="속성(ATT) 파일 열기(_A)..." Command="{Binding OpenAttCommand}" />
+                <Separator />
+                <MenuItem Header="끝내기(_X)" Command="{Binding ExitCommand}" />
+            </MenuItem>
+            <MenuItem Header="보기(_V)">
+                <MenuItem Header="전체 보기" InputGestureText="Home" Command="{Binding ZoomExtentsCommand}" />
+                <MenuItem Header="선택 항목 보기" InputGestureText="F" Command="{Binding ZoomSelectedCommand}" />
+                <MenuItem Header="선택 해제" InputGestureText="Esc" Command="{Binding ClearSelectionCommand}" />
+            </MenuItem>
+            <MenuItem Header="진단(_D)">
+                <MenuItem Header="진단 정보 복사" Command="{Binding CopyDiagnosticsCommand}" />
+                <MenuItem Header="로그 폴더 열기" Command="{Binding OpenLogFolderCommand}" />
+            </MenuItem>
+        </Menu>
+
+        <!-- 도구 모음 -->
+        <ToolBarTray DockPanel.Dock="Top">
+            <ToolBar>
+                <Button Content="RVM 열기" Command="{Binding OpenRvmCommand}" />
+                <Button Content="ATT 열기" Command="{Binding OpenAttCommand}" />
+                <Separator />
+                <Button Content="전체 보기" Command="{Binding ZoomExtentsCommand}" />
+                <Button Content="선택 보기" Command="{Binding ZoomSelectedCommand}" />
+                <Separator />
+                <TextBlock Text="문자 인코딩 " VerticalAlignment="Center" />
+                <ComboBox Width="110" ItemsSource="{Binding Encodings}" SelectedItem="{Binding SelectedEncoding}"
+                          DisplayMemberPath="Name" ToolTip="다음에 여는 파일부터 적용됩니다." />
+                <TextBlock Text="  품질 " VerticalAlignment="Center" />
+                <ComboBox Width="100" ItemsSource="{Binding Qualities}" SelectedItem="{Binding SelectedQuality}"
+                          DisplayMemberPath="Name" ToolTip="곡면 분할 정밀도. 다음에 여는 파일부터 적용됩니다." />
+            </ToolBar>
+        </ToolBarTray>
+
+        <!-- 상태 표시줄 -->
+        <StatusBar DockPanel.Dock="Bottom">
+            <StatusBarItem>
+                <TextBlock Text="{Binding StatusText}" />
+            </StatusBarItem>
+            <StatusBarItem HorizontalAlignment="Right">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Margin="0,0,16,0" Foreground="Gray"
+                               Text="좌클릭: 선택 · 우드래그: 회전 · 휠드래그: 이동 · 휠: 확대/축소 · F: 선택 보기" />
+                    <ProgressBar Width="160" Height="14" Value="{Binding Progress}"
+                                 Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}" />
+                </StackPanel>
+            </StatusBarItem>
+        </StatusBar>
+
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="320" MinWidth="150" />
+                <ColumnDefinition Width="5" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="5" />
+                <ColumnDefinition Width="360" MinWidth="150" />
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*" />
+                <RowDefinition Height="5" />
+                <RowDefinition Height="160" MinHeight="40" />
+            </Grid.RowDefinitions>
+
+            <!-- 왼쪽: 모델 트리 -->
+            <DockPanel Grid.Row="0" Grid.Column="0">
+                <TextBlock DockPanel.Dock="Top" Text="모델 트리" FontWeight="Bold" Margin="6,4" />
+                <TreeView x:Name="ModelTree"
+                          ItemsSource="{Binding RootNodes}"
+                          VirtualizingPanel.IsVirtualizing="True"
+                          VirtualizingPanel.VirtualizationMode="Recycling"
+                          MouseDoubleClick="ModelTree_MouseDoubleClick">
+                    <TreeView.ItemContainerStyle>
+                        <Style TargetType="TreeViewItem">
+                            <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
+                            <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}" />
+                            <EventSetter Event="Selected" Handler="TreeViewItem_Selected" />
+                        </Style>
+                    </TreeView.ItemContainerStyle>
+                    <TreeView.Resources>
+                        <HierarchicalDataTemplate DataType="{x:Type vm:NodeViewModel}" ItemsSource="{Binding Children}">
+                            <TextBlock Text="{Binding DisplayName}">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding HasGeometry}" Value="False">
+                                                <Setter Property="Foreground" Value="DimGray" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </HierarchicalDataTemplate>
+                    </TreeView.Resources>
+                </TreeView>
+            </DockPanel>
+
+            <GridSplitter Grid.Row="0" Grid.Column="1" Width="5" HorizontalAlignment="Stretch" />
+
+            <!-- 가운데: 3D 뷰 -->
+            <hx:Viewport3DX x:Name="Viewport"
+                            Grid.Row="0" Grid.Column="2"
+                            EffectsManager="{Binding EffectsManager}"
+                            Camera="{Binding Camera}"
+                            BackgroundColor="#FF2B2F36"
+                            ModelUpDirection="0,0,1"
+                            CameraRotationMode="Turntable"
+                            ShowCoordinateSystem="True"
+                            ShowViewCube="True"
+                            ShowFrameRate="True"
+                            ShowTriangleCountInfo="True"
+                            FXAALevel="Low"
+                            MSAA="Disable"
+                            IsInertiaEnabled="False"
+                            PreviewMouseLeftButtonDown="Viewport_PreviewMouseLeftButtonDown"
+                            PreviewMouseLeftButtonUp="Viewport_PreviewMouseLeftButtonUp">
+                <hx:AmbientLight3D Color="#FF505050" />
+                <!-- 카메라를 따라가는 헤드라이트 -->
+                <hx:DirectionalLight3D Color="#FFD8D8D8" Direction="{Binding Camera.LookDirection}" />
+                <hx:DirectionalLight3D Color="#FF404040" Direction="0.3,0.5,-1" />
+
+                <hx:GroupModel3D ItemsSource="{Binding SceneModels}" />
+
+                <!-- 선택 하이라이트 (원본 위에 겹쳐 그림) -->
+                <hx:MeshGeometryModel3D Geometry="{Binding HighlightGeometry}"
+                                        Material="{Binding HighlightMaterial}"
+                                        CullMode="None"
+                                        DepthBias="-100"
+                                        IsHitTestVisible="False" />
+            </hx:Viewport3DX>
+
+            <GridSplitter Grid.Row="0" Grid.Column="3" Width="5" HorizontalAlignment="Stretch" />
+
+            <!-- 오른쪽: 속성 -->
+            <DockPanel Grid.Row="0" Grid.Column="4">
+                <TextBlock DockPanel.Dock="Top" Text="속성" FontWeight="Bold" Margin="6,4" />
+                <DataGrid x:Name="PropertyGrid"
+                          ItemsSource="{Binding Properties}"
+                          AutoGenerateColumns="False"
+                          IsReadOnly="True"
+                          HeadersVisibility="Column"
+                          GridLinesVisibility="Horizontal"
+                          CanUserSortColumns="False">
+                    <DataGrid.GroupStyle>
+                        <GroupStyle>
+                            <GroupStyle.HeaderTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding Name}" FontWeight="Bold" Margin="4,6,0,2" />
+                                </DataTemplate>
+                            </GroupStyle.HeaderTemplate>
+                        </GroupStyle>
+                    </DataGrid.GroupStyle>
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="항목" Binding="{Binding Name}" Width="130" />
+                        <DataGridTextColumn Header="값" Binding="{Binding Value}" Width="*" />
+                    </DataGrid.Columns>
+                </DataGrid>
+            </DockPanel>
+
+            <GridSplitter Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="5" Height="5" HorizontalAlignment="Stretch" />
+
+            <!-- 아래: 로그 -->
+            <DockPanel Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="5">
+                <DockPanel DockPanel.Dock="Top" Margin="6,2">
+                    <Button DockPanel.Dock="Right" Content="진단 정보 복사" Padding="8,0" Command="{Binding CopyDiagnosticsCommand}" />
+                    <TextBlock Text="로그" FontWeight="Bold" VerticalAlignment="Center" />
+                </DockPanel>
+                <ListBox x:Name="LogList" ItemsSource="{Binding LogLines}" FontFamily="Consolas" FontSize="12"
+                         VirtualizingPanel.IsVirtualizing="True" />
+            </DockPanel>
+        </Grid>
+    </DockPanel>
+</Window>

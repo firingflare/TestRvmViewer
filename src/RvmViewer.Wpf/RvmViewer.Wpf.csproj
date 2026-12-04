@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>RvmViewer.Wpf</RootNamespace>
+    <AssemblyName>RvmViewer</AssemblyName>
+    <!-- Linux/CI 에서도 컴파일 검증이 가능하도록 -->
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <!-- 대용량 모델 메모리 확보 -->
+    <PlatformTarget>x64</PlatformTarget>
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+    <ConcurrentGarbageCollection>true</ConcurrentGarbageCollection>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- .NET (Core) WPF 용 Helix Toolkit SharpDX 패키지. (HelixToolkit.Wpf.SharpDX 는 .NET Framework 전용) -->
+    <PackageReference Include="HelixToolkit.SharpDX.Core.Wpf" Version="2.27.3" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.3.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\RvmViewer.Core\RvmViewer.Core.csproj" />
+  </ItemGroup>
+
+</Project>

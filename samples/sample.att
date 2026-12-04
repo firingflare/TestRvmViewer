@@ -1,0 +1,29 @@
+CADC_Attributes_File v1.0 , start: NEW , end: END , name_end: := , sep: &end&
+NEW /SAMPLE-SITE
+TYPE := SITE&end&
+Description := 샘플 사이트&end&
+NEW /HULL-BLOCK-B10
+TYPE := STRU&end&
+Block := B10&end&
+END
+NEW /PIPE-100-A
+TYPE := PIPE&end&
+Bore := 100A&end&
+Spec := A1&end&
+NEW /PIPE-100-A/B1
+TYPE := BRAN&end&
+END
+END
+NEW /EQUI-TANK-01
+TYPE := EQUI&end&
+Description := 청수 탱크&end&
+Capacity := 5 m3&end&
+END
+NEW /EQUI-SPHERE-02
+TYPE := EQUI&end&
+Description := 구형 압력 용기&end&
+END
+NEW /HVAC-DUCT-01
+TYPE := HVAC&end&
+END
+END
