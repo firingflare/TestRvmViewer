@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using CommunityToolkit.Mvvm.ComponentModel;
 using RvmViewer.Core.Model;
 
 namespace RvmViewer.Wpf.ViewModels;
@@ -7,7 +6,7 @@ namespace RvmViewer.Wpf.ViewModels;
 /// <summary>
 /// 트리 노드. 대형 모델(수십만 그룹)을 위해 자식 노드는 펼칠 때 생성합니다(lazy loading).
 /// </summary>
-public sealed partial class NodeViewModel : ObservableObject
+public sealed class NodeViewModel : ObservableObject
 {
     private static readonly NodeViewModel Placeholder = new();
     private readonly MainViewModel? _owner;
@@ -36,20 +35,24 @@ public sealed partial class NodeViewModel : ObservableObject
 
     public bool HasGeometry => Group.Primitives.Count > 0;
 
-    [ObservableProperty]
     private bool _isExpanded;
-
-    [ObservableProperty]
-    private bool _isSelected;
-
-    partial void OnIsExpandedChanged(bool value)
+    public bool IsExpanded
     {
-        if (value) EnsureChildren();
+        get => _isExpanded;
+        set
+        {
+            if (SetProperty(ref _isExpanded, value) && value) EnsureChildren();
+        }
     }
 
-    partial void OnIsSelectedChanged(bool value)
+    private bool _isSelected;
+    public bool IsSelected
     {
-        if (value) _owner?.OnNodeSelected(this);
+        get => _isSelected;
+        set
+        {
+            if (SetProperty(ref _isSelected, value) && value) _owner?.OnNodeSelected(this);
+        }
     }
 
     public void EnsureChildren()

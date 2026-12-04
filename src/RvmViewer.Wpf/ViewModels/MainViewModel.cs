@@ -4,8 +4,6 @@ using System.IO;
 using System.Text;
 using System.Windows;
 using System.Windows.Media.Media3D;
-using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
 using HelixToolkit.SharpDX.Core;
 using HelixToolkit.Wpf.SharpDX;
 using Microsoft.Win32;
@@ -24,7 +22,7 @@ namespace RvmViewer.Wpf.ViewModels;
 public sealed record EncodingOption(string Name, string Code);
 public sealed record QualityOption(string Name, float ToleranceRatio);
 
-public sealed partial class MainViewModel : ObservableObject, IDisposable
+public sealed class MainViewModel : ObservableObject, IDisposable
 {
     /// <summary>선택 하이라이트를 만들 최대 프리미티브 수 (상위 노드 선택 시 과부하 방지).</summary>
     private const int MaxHighlightPrimitives = 200_000;
@@ -59,6 +57,15 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         Directory.CreateDirectory(logDir);
         _logFile = Path.Combine(logDir, $"{DateTime.Now:yyyyMMdd}.log");
 
+        OpenRvmCommand = new AsyncRelayCommand(OpenRvmAsync);
+        OpenAttCommand = new AsyncRelayCommand(OpenAttAsync);
+        ZoomExtentsCommand = new RelayCommand(ZoomExtents);
+        ZoomSelectedCommand = new RelayCommand(ZoomSelected);
+        ClearSelectionCommand = new RelayCommand(ClearSelection);
+        CopyDiagnosticsCommand = new RelayCommand(CopyDiagnostics);
+        OpenLogFolderCommand = new RelayCommand(OpenLogFolder);
+        ExitCommand = new RelayCommand(Exit);
+
         SelectedEncoding = Encodings[0];
         SelectedQuality = Qualities[1];
         Log($"RvmViewer 시작 (.NET {Environment.Version}, {(Environment.Is64BitProcess ? "x64" : "x86")}), 로그: {_logFile}");
@@ -88,14 +95,30 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         new QualityOption("높음", 5e-6f),
     };
 
-    [ObservableProperty] private EncodingOption _selectedEncoding;
-    [ObservableProperty] private QualityOption _selectedQuality;
-    [ObservableProperty] private Geometry3D? _highlightGeometry;
-    [ObservableProperty] private NodeViewModel? _selectedNode;
-    [ObservableProperty] private string _statusText = "RVM 파일을 열거나 창에 끌어다 놓으세요.";
-    [ObservableProperty] private string _title = "RVM Viewer";
-    [ObservableProperty] private bool _isBusy;
-    [ObservableProperty] private double _progress;
+
+    private EncodingOption _selectedEncoding = null!;
+    public EncodingOption SelectedEncoding { get => _selectedEncoding; set => SetProperty(ref _selectedEncoding, value); }
+
+    private QualityOption _selectedQuality = null!;
+    public QualityOption SelectedQuality { get => _selectedQuality; set => SetProperty(ref _selectedQuality, value); }
+
+    private Geometry3D? _highlightGeometry;
+    public Geometry3D? HighlightGeometry { get => _highlightGeometry; set => SetProperty(ref _highlightGeometry, value); }
+
+    private NodeViewModel? _selectedNode;
+    public NodeViewModel? SelectedNode { get => _selectedNode; set => SetProperty(ref _selectedNode, value); }
+
+    private string _statusText = "RVM 파일을 열거나 창에 끌어다 놓으세요.";
+    public string StatusText { get => _statusText; set => SetProperty(ref _statusText, value); }
+
+    private string _title = "RVM Viewer";
+    public string Title { get => _title; set => SetProperty(ref _title, value); }
+
+    private bool _isBusy;
+    public bool IsBusy { get => _isBusy; set => SetProperty(ref _isBusy, value); }
+
+    private double _progress;
+    public double Progress { get => _progress; set => SetProperty(ref _progress, value); }
 
     /// <summary>뷰에 '전체 보기'를 요청합니다.</summary>
     public event EventHandler? ZoomExtentsRequested;
@@ -105,7 +128,16 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     // ------------------------------------------------------------------ commands
 
-    [RelayCommand]
+    public AsyncRelayCommand OpenRvmCommand { get; }
+    public AsyncRelayCommand OpenAttCommand { get; }
+    public RelayCommand ZoomExtentsCommand { get; }
+    public RelayCommand ZoomSelectedCommand { get; }
+    public RelayCommand ClearSelectionCommand { get; }
+    public RelayCommand CopyDiagnosticsCommand { get; }
+    public RelayCommand OpenLogFolderCommand { get; }
+    public RelayCommand ExitCommand { get; }
+
+
     private async Task OpenRvmAsync()
     {
         var dlg = new OpenFileDialog
@@ -116,7 +148,6 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         if (dlg.ShowDialog() == true) await LoadAsync(dlg.FileName);
     }
 
-    [RelayCommand]
     private async Task OpenAttAsync()
     {
         if (_file is null)
@@ -150,10 +181,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
     }
 
-    [RelayCommand]
     private void ZoomExtents() => ZoomExtentsRequested?.Invoke(this, EventArgs.Empty);
 
-    [RelayCommand]
     private void ZoomSelected()
     {
         if (HighlightGeometry is MeshGeometry3D g && g.Positions?.Count > 0)
@@ -164,7 +193,6 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
     }
 
-    [RelayCommand]
     private void ClearSelection()
     {
         if (SelectedNode is not null) SelectedNode.IsSelected = false;
@@ -173,7 +201,6 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         Properties.Clear();
     }
 
-    [RelayCommand]
     private void CopyDiagnostics()
     {
         var sb = new StringBuilder();
@@ -184,13 +211,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         StatusText = "진단 정보를 클립보드에 복사했습니다.";
     }
 
-    [RelayCommand]
     private void OpenLogFolder()
     {
         Process.Start(new ProcessStartInfo { FileName = Path.GetDirectoryName(_logFile)!, UseShellExecute = true });
     }
 
-    [RelayCommand]
     private void Exit() => Application.Current.Shutdown();
 
     // ------------------------------------------------------------------ loading

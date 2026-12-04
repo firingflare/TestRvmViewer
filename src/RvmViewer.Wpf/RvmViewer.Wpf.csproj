@@ -19,7 +19,6 @@
   <ItemGroup>
     <!-- .NET (Core) WPF 용 Helix Toolkit SharpDX 패키지. (HelixToolkit.Wpf.SharpDX 는 .NET Framework 전용) -->
     <PackageReference Include="HelixToolkit.SharpDX.Core.Wpf" Version="2.27.3" />
-    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.3.2" />
   </ItemGroup>
 
   <ItemGroup>
