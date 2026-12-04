@@ -29,6 +29,13 @@
                 <MenuItem Header="전체 보기" InputGestureText="Home" Command="{Binding ZoomExtentsCommand}" />
                 <MenuItem Header="선택 항목 보기" InputGestureText="F" Command="{Binding ZoomSelectedCommand}" />
                 <MenuItem Header="선택 해제" InputGestureText="Esc" Command="{Binding ClearSelectionCommand}" />
+                <Separator />
+                <MenuItem Header="위 (평면도)" InputGestureText="U" Command="hx:ViewportCommands.TopView" CommandTarget="{Binding ElementName=Viewport}" />
+                <MenuItem Header="아래" InputGestureText="D" Command="hx:ViewportCommands.BottomView" CommandTarget="{Binding ElementName=Viewport}" />
+                <MenuItem Header="정면" InputGestureText="Ctrl+F" Command="hx:ViewportCommands.FrontView" CommandTarget="{Binding ElementName=Viewport}" />
+                <MenuItem Header="뒤" InputGestureText="B" Command="hx:ViewportCommands.BackView" CommandTarget="{Binding ElementName=Viewport}" />
+                <MenuItem Header="왼쪽" InputGestureText="L" Command="hx:ViewportCommands.LeftView" CommandTarget="{Binding ElementName=Viewport}" />
+                <MenuItem Header="오른쪽" InputGestureText="R" Command="hx:ViewportCommands.RightView" CommandTarget="{Binding ElementName=Viewport}" />
             </MenuItem>
             <MenuItem Header="진단(_D)">
                 <MenuItem Header="진단 정보 복사" Command="{Binding CopyDiagnosticsCommand}" />
@@ -65,7 +72,7 @@
             <StatusBarItem HorizontalAlignment="Right">
                 <StackPanel Orientation="Horizontal">
                     <TextBlock Margin="0,0,16,0" Foreground="Gray"
-                               Text="좌클릭: 선택 · 우드래그: 회전 · 휠드래그: 이동 · 휠: 확대/축소 · F: 선택 보기" />
+                               Text="좌클릭: 선택 · 우드래그: 회전 · 휠드래그: 이동 · 휠: 확대/축소 · 휠 더블클릭: 전체 보기 · F: 선택 보기" />
                     <ProgressBar Width="160" Height="14" Value="{Binding Progress}"
                                  Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}" />
                 </StackPanel>

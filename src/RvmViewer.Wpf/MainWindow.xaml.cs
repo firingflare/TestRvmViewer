@@ -19,6 +19,7 @@ namespace RvmViewer.Wpf
         public MainWindow()
         {
             InitializeComponent();
+            ConfigureViewportGestures();
             ViewModel = new MainViewModel();
             DataContext = ViewModel;
 
@@ -42,6 +43,37 @@ namespace RvmViewer.Wpf
         public MainViewModel ViewModel { get; }
 
         private void OnClosing(object sender, CancelEventArgs e) => ViewModel.Dispose();
+
+        // ------------------------------------------------------------------ 마우스/키보드 조작
+
+        /// <summary>
+        /// Helix 기본값(우클릭 회전, Shift+우클릭 이동 …)에는 휠 버튼 이동이 없어서
+        /// CAD 프로그램에 익숙한 조작으로 다시 지정합니다.
+        /// </summary>
+        private void ConfigureViewportGestures()
+        {
+            Viewport.UseDefaultGestures = false; // 기본 바인딩 제거
+            var b = Viewport.InputBindings;
+            b.Clear();
+
+            // 마우스
+            b.Add(new MouseBinding(ViewportCommands.Rotate, new MouseGesture(MouseAction.RightClick)));
+            b.Add(new MouseBinding(ViewportCommands.Pan, new MouseGesture(MouseAction.MiddleClick)));
+            b.Add(new MouseBinding(ViewportCommands.Pan, new MouseGesture(MouseAction.RightClick, ModifierKeys.Shift)));
+            b.Add(new MouseBinding(ViewportCommands.Zoom, new MouseGesture(MouseAction.RightClick, ModifierKeys.Control)));
+            b.Add(new MouseBinding(ViewportCommands.ZoomRectangle, new MouseGesture(MouseAction.RightClick, ModifierKeys.Control | ModifierKeys.Shift)));
+            b.Add(new MouseBinding(ViewportCommands.ZoomExtents, new MouseGesture(MouseAction.MiddleDoubleClick)));
+            b.Add(new MouseBinding(ViewportCommands.SetTarget, new MouseGesture(MouseAction.RightDoubleClick, ModifierKeys.Control)));
+
+            // 키보드 (F 는 '선택 보기'에 사용하므로 정면도는 메뉴/Ctrl+F 로)
+            b.Add(new KeyBinding(ViewportCommands.TopView, Key.U, ModifierKeys.None));
+            b.Add(new KeyBinding(ViewportCommands.BottomView, Key.D, ModifierKeys.None));
+            b.Add(new KeyBinding(ViewportCommands.FrontView, Key.F, ModifierKeys.Control));
+            b.Add(new KeyBinding(ViewportCommands.BackView, Key.B, ModifierKeys.None));
+            b.Add(new KeyBinding(ViewportCommands.LeftView, Key.L, ModifierKeys.None));
+            b.Add(new KeyBinding(ViewportCommands.RightView, Key.R, ModifierKeys.None));
+            b.Add(new KeyBinding(ViewportCommands.ZoomExtents, Key.E, ModifierKeys.Control));
+        }
 
         // ------------------------------------------------------------------ 3D 선택
 
