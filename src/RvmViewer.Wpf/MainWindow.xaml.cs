@@ -66,14 +66,22 @@ namespace RvmViewer.Wpf
             b.Add(new MouseBinding(ViewportCommands.SetTarget, new MouseGesture(MouseAction.RightDoubleClick, ModifierKeys.Control)));
 
             // 키보드 (F 는 '선택 보기'에 사용하므로 정면도는 메뉴/Ctrl+F 로)
-            b.Add(new KeyBinding(ViewportCommands.TopView, Key.U, ModifierKeys.None));
-            b.Add(new KeyBinding(ViewportCommands.BottomView, Key.D, ModifierKeys.None));
-            b.Add(new KeyBinding(ViewportCommands.FrontView, Key.F, ModifierKeys.Control));
-            b.Add(new KeyBinding(ViewportCommands.BackView, Key.B, ModifierKeys.None));
-            b.Add(new KeyBinding(ViewportCommands.LeftView, Key.L, ModifierKeys.None));
-            b.Add(new KeyBinding(ViewportCommands.RightView, Key.R, ModifierKeys.None));
-            b.Add(new KeyBinding(ViewportCommands.ZoomExtents, Key.E, ModifierKeys.Control));
+            b.Add(Shortcut(ViewportCommands.TopView, Key.U));
+            b.Add(Shortcut(ViewportCommands.BottomView, Key.D));
+            b.Add(Shortcut(ViewportCommands.FrontView, Key.F, ModifierKeys.Control));
+            b.Add(Shortcut(ViewportCommands.BackView, Key.B));
+            b.Add(Shortcut(ViewportCommands.LeftView, Key.L));
+            b.Add(Shortcut(ViewportCommands.RightView, Key.R));
+            b.Add(Shortcut(ViewportCommands.ZoomExtents, Key.E, ModifierKeys.Control));
         }
+
+        /// <summary>
+        /// 키 바인딩 생성. new KeyBinding(cmd, key, modifiers) 는 내부에서 KeyGesture 를 만드는데,
+        /// KeyGesture 는 수정자 없는 문자 키(U, D …)를 허용하지 않아 NotSupportedException 이 납니다.
+        /// Key/Modifiers 속성을 직접 설정하면 이 검사를 거치지 않습니다 (Helix 기본 바인딩과 같은 방식).
+        /// </summary>
+        private static KeyBinding Shortcut(ICommand command, Key key, ModifierKeys modifiers = ModifierKeys.None)
+            => new KeyBinding { Command = command, Key = key, Modifiers = modifiers };
 
         // ------------------------------------------------------------------ 3D 선택
 
