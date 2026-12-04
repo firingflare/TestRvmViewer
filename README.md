@@ -1,7 +1,9 @@
 # TestRvmViewer
 
 TRIBON / AVEVA(PDMS, E3D)에서 추출한 **RVM** 파일을 보기 위한 Windows용 3D 뷰어입니다.
-무료 오픈소스만 사용합니다: .NET 8, WPF, [Helix Toolkit SharpDX](https://github.com/helix-toolkit/helix-toolkit) (MIT), CommunityToolkit.Mvvm (MIT).
+무료 오픈소스만 사용합니다: .NET Framework 4.7.2, WPF, [Helix Toolkit SharpDX](https://github.com/helix-toolkit/helix-toolkit) (MIT).
+
+**Visual Studio 2017**에서 열고 빌드할 수 있도록 C# 7.3, 기존 형식(.csproj)으로 작성했습니다.
 
 ## 구성
 
@@ -9,20 +11,26 @@ TRIBON / AVEVA(PDMS, E3D)에서 추출한 **RVM** 파일을 보기 위한 Window
 src/RvmViewer.Core      RVM/ATT 파서, 프리미티브 테셀레이터, 색상별 배치 생성 (UI 무관, 크로스플랫폼)
 src/RvmViewer.Wpf       WPF 뷰어 (트리 / 3D 뷰 / 속성 / 로그)
 tools/RvmDump           명령줄 진단 도구 (구조·통계·경고 출력, OBJ 내보내기, 샘플 생성)
-tests/RvmViewer.Core.Tests  단위 테스트 (xUnit)
+tests/RvmViewer.Core.Tests  단위 테스트 (xUnit, VS 테스트 탐색기에서 실행)
 samples/sample.rvm/.att 동작 확인용 샘플 모델
 ```
 
 ## 빌드 및 실행 (Windows 10/11)
 
-필요: [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) 또는 Visual Studio 2022 (.NET 데스크톱 개발 워크로드)
+필요 환경
+- Visual Studio 2017 **15.9** (도움말 → 정보에서 확인. 낮으면 Visual Studio Installer에서 업데이트)
+- ".NET 데스크톱 개발" 워크로드
+- **.NET Framework 4.7.2 Targeting Pack**
+  (Visual Studio Installer → 수정 → 개별 구성 요소 → ".NET Framework 4.7.2 대상 팩")
+- 인터넷 또는 사내 NuGet 미러 (처음 빌드할 때 HelixToolkit 등 패키지를 내려받음)
 
-```bat
-dotnet build RvmViewer.sln -c Release
-dotnet run --project src\RvmViewer.Wpf -c Release -- samples\sample.rvm
-```
+순서
+1. `RvmViewer.sln`을 엽니다.
+2. 솔루션 탐색기에서 솔루션 우클릭 → **NuGet 패키지 복원**
+3. `RvmViewer.Wpf`를 우클릭 → **시작 프로젝트로 설정** → F5
+4. 프로그램이 뜨면 `samples\sample.rvm`을 엽니다.
 
-Visual Studio에서는 `RvmViewer.sln`을 열고 `RvmViewer.Wpf`를 시작 프로젝트로 지정하세요.
+출력 위치: `src\RvmViewer.Wpf\bin\Debug\RvmViewer.exe` (x64)
 
 ## 뷰어 사용법
 
@@ -46,12 +54,12 @@ RVM 파일을 밖으로 보낼 수 없는 경우를 고려해, 문제를 **로�
 3. 문제가 있으면 **진단 → 진단 정보 복사**로 로그를 복사해 공유해 주세요.
    (형상 좌표는 포함되지 않습니다. 이름이 민감하면 해당 부분만 지워도 됩니다.)
    로그 파일 위치: `%LOCALAPPDATA%\RvmViewer\logs\`
-4. 명령줄 진단 도구:
+4. 명령줄 진단 도구 (솔루션 빌드 후 `tools\RvmDump\bin\Debug\RvmDump.exe`):
 
 ```bat
-dotnet run --project tools\RvmDump -c Release -- D:\model\block.rvm --tree 3
-dotnet run --project tools\RvmDump -c Release -- D:\model\block.rvm --obj D:\temp\block.obj
-dotnet run --project tools\RvmDump -c Release -- --make-sample D:\temp\sample.rvm
+RvmDump.exe D:\model\block.rvm --tree 3
+RvmDump.exe D:\model\block.rvm --obj D:\temp\block.obj
+RvmDump.exe --make-sample D:\temp\sample.rvm
 ```
 
    파싱 오류가 나면 오류 위치 주변 160바이트를 16진수로 출력합니다. 포맷 차이를 분석하는 데 쓸 수 있습니다.
