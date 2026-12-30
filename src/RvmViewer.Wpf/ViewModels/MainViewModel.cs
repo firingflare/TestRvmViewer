@@ -405,20 +405,42 @@ namespace RvmViewer.Wpf.ViewModels
             foreach (var root in _file.Roots) RootNodes.Add(GetOrCreateNode(root, null));
             if (RootNodes.Count == 1) RootNodes[0].IsExpanded = true;
 
-            // 모델 크기에 맞춰 클리핑 평면 조정 (단위가 mm/m 어느 쪽이든 동작)
-            float diag = (_scene.BoundsMax - _scene.BoundsMin).Length();
-            var pc = Camera as PerspectiveCamera;
-            if (diag > 0 && pc != null)
-            {
-                pc.NearPlaneDistance = diag * 1e-4;
-                pc.FarPlaneDistance = diag * 20;
-            }
+            // 클리핑 평면은 카메라가 움직일 때마다 UpdateClipPlanes()에서 다시 맞춥니다.
+            var c = (_scene.BoundsMin + _scene.BoundsMax) * 0.5f;
+            _sceneCenter = new Point3D(c.X, c.Y, c.Z);
+            _sceneRadius = (_scene.BoundsMax - _scene.BoundsMin).Length() * 0.5;
+            UpdateClipPlanes();
 
             Title = "RVM Viewer - " + Path.GetFileName(path);
             StatusText = string.Format("{0} | 그룹 {1:N0} | 삼각형 {2:N0} | 경고 {3}",
                 Path.GetFileName(path), _file.AllGroups.Count, _scene.Stats.Triangles, _file.Warnings.Count);
             Log("표시 완료");
             ZoomExtentsRequested?.Invoke(this, EventArgs.Empty);
+        }
+
+        private Point3D _sceneCenter;
+        private double _sceneRadius;
+
+        /// <summary>
+        /// 카메라 위치에 맞춰 near/far 평면을 조정합니다.
+        /// 깊이 버퍼 정밀도는 near 값에 크게 좌우되므로, near가 지나치게 작으면 얇은 판재의
+        /// 앞/뒷면이 번갈아 보이는 줄무늬(z-fighting)가 생깁니다. 모델 경계구에 꼭 맞게 잡습니다.
+        /// </summary>
+        public void UpdateClipPlanes()
+        {
+            var pc = Camera as PerspectiveCamera;
+            if (pc == null || !(_sceneRadius > 0)) return;
+
+            double dist = (pc.Position - _sceneCenter).Length;
+            double r = _sceneRadius * 1.05;
+            double far = dist + r;
+            // 모델 밖: 경계구 앞면까지, 모델 안: far의 1/5000 (24비트 깊이에서 수 mm 정밀도)
+            double near = Math.Max(dist - r, far / 5000.0);
+
+            // 매 프레임 값을 바꾸면 CameraChanged가 연쇄 발생하므로 여유를 두고 범위를 벗어날 때만 갱신
+            // (near는 잘리지 않게 작게, far는 넉넉하게)
+            if (pc.NearPlaneDistance > near || pc.NearPlaneDistance < near * 0.7) pc.NearPlaneDistance = near * 0.85;
+            if (pc.FarPlaneDistance < far || pc.FarPlaneDistance > far * 1.5) pc.FarPlaneDistance = far * 1.2;
         }
 
         private void ClearScene()

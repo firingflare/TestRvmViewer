@@ -151,6 +151,33 @@ namespace RvmViewer.Core.Tests
         }
 
         [Fact]
+        public void FacetGroup_bad_normals_are_replaced_by_face_normal()
+        {
+            // XY 평면 사각형: 법선이 0, 뒤집힘, 면과 수직(잘못된 값)인 꼭짓점이 섞인 경우
+            var c = new RvmContour();
+            c.Positions.Add(new System.Numerics.Vector3(0, 0, 0));
+            c.Positions.Add(new System.Numerics.Vector3(1, 0, 0));
+            c.Positions.Add(new System.Numerics.Vector3(1, 1, 0));
+            c.Positions.Add(new System.Numerics.Vector3(0, 1, 0));
+            c.Normals.Add(System.Numerics.Vector3.Zero);
+            c.Normals.Add(new System.Numerics.Vector3(0, 0, -1));
+            c.Normals.Add(new System.Numerics.Vector3(1, 0, 0));
+            c.Normals.Add(new System.Numerics.Vector3(0, 0, 1));
+            var poly = new RvmPolygon();
+            poly.Contours.Add(c);
+            var fg = new RvmFacetGroup();
+            fg.Polygons.Add(poly);
+
+            var mb = new MeshBuilder();
+            new Tessellator(new TessellationOptions { Tolerance = 0.01f }).Tessellate(fg, mb);
+
+            Assert.Equal(4, mb.Normals.Count);
+            foreach (var n in mb.Normals)
+                Assert.True(Math.Abs(n.Z - 1f) < 1e-5f, "normal=" + n);
+            Assert.Equal(6, mb.Indices.Count);
+        }
+
+        [Fact]
         public void Unknown_format_error_contains_hex_preview()
         {
             var ex = Assert.Throws<RvmFormatException>(() => new RvmReader().Read(Encoding.ASCII.GetBytes("HELLO WORLD, NOT AN RVM FILE....")));

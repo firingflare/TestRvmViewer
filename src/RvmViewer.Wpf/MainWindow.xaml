@@ -140,15 +140,20 @@
                             ShowViewCube="True"
                             ShowFrameRate="True"
                             ShowTriangleCountInfo="True"
-                            FXAALevel="Low"
-                            MSAA="Disable"
+                            FXAALevel="None"
+                            MSAA="Four"
                             IsInertiaEnabled="False"
                             PreviewMouseLeftButtonDown="Viewport_PreviewMouseLeftButtonDown"
-                            PreviewMouseLeftButtonUp="Viewport_PreviewMouseLeftButtonUp">
-                <hx:AmbientLight3D Color="#FF505050" />
-                <!-- 카메라를 따라가는 헤드라이트 -->
-                <hx:DirectionalLight3D Color="#FFD8D8D8" Direction="{Binding Camera.LookDirection}" />
-                <hx:DirectionalLight3D Color="#FF404040" Direction="0.3,0.5,-1" />
+                            PreviewMouseLeftButtonUp="Viewport_PreviewMouseLeftButtonUp"
+                            CameraChanged="Viewport_CameraChanged">
+                <hx:AmbientLight3D Color="#FF606060" />
+                <!-- 카메라를 따라가는 헤드라이트 + 반대 방향 조명:
+                     판재는 양면으로 그리므로 법선이 카메라 반대쪽인 면도 같은 밝기로 보이게 합니다.
+                     방향은 Viewport_CameraChanged 에서 갱신합니다. -->
+                <hx:DirectionalLight3D x:Name="HeadLight" Color="#FFC8C8C8" Direction="0,0,-1" />
+                <hx:DirectionalLight3D x:Name="BackLight" Color="#FFC8C8C8" Direction="0,0,1" />
+                <!-- 면 방향에 따라 명암 차이를 주는 약한 고정 조명 -->
+                <hx:DirectionalLight3D Color="#FF303030" Direction="0.3,0.5,-1" />
 
                 <hx:GroupModel3D ItemsSource="{Binding SceneModels}" />
 

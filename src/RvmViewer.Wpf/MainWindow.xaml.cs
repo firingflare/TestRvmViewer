@@ -38,6 +38,7 @@ namespace RvmViewer.Wpf
             };
 
             Closing += OnClosing;
+            Loaded += (s, e) => Viewport_CameraChanged(Viewport, null);
         }
 
         public MainViewModel ViewModel { get; }
@@ -80,6 +81,21 @@ namespace RvmViewer.Wpf
         /// KeyGesture 는 수정자 없는 문자 키(U, D …)를 허용하지 않아 NotSupportedException 이 납니다.
         /// Key/Modifiers 속성을 직접 설정하면 이 검사를 거치지 않습니다 (Helix 기본 바인딩과 같은 방식).
         /// </summary>
+        private void Viewport_CameraChanged(object sender, RoutedEventArgs e)
+        {
+            var cam = ViewModel?.Camera as HelixToolkit.Wpf.SharpDX.ProjectionCamera;
+            if (cam == null) return;
+            var look = cam.LookDirection;
+            if (look.LengthSquared > 0)
+            {
+                look.Normalize();
+                if (HeadLight.Direction != look) HeadLight.Direction = look;
+                var back = -look;
+                if (BackLight.Direction != back) BackLight.Direction = back;
+            }
+            ViewModel.UpdateClipPlanes();
+        }
+
         private static KeyBinding Shortcut(ICommand command, Key key, ModifierKeys modifiers = ModifierKeys.None)
             => new KeyBinding { Command = command, Key = key, Modifiers = modifiers };
 

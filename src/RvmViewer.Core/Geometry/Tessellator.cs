@@ -386,6 +386,21 @@ namespace RvmViewer.Core.Geometry
             }
         }
 
+        /// <summary>Newell 방법으로 다각형 법선(정규화 전)을 구합니다. 오목 다각형에도 안정적입니다.</summary>
+        internal static Vector3 NewellNormal(IList<Vector3> pts)
+        {
+            var n = Vector3.Zero;
+            for (int i = 0; i < pts.Count; i++)
+            {
+                var a = pts[i];
+                var b = pts[(i + 1) % pts.Count];
+                n.X += (a.Y - b.Y) * (a.Z + b.Z);
+                n.Y += (a.Z - b.Z) * (a.X + b.X);
+                n.Z += (a.X - b.X) * (a.Y + b.Y);
+            }
+            return n;
+        }
+
         private void FacetGroup(RvmFacetGroup f, MeshBuilder mb)
         {
             foreach (var poly in f.Polygons)
@@ -400,9 +415,32 @@ namespace RvmViewer.Core.Geometry
                 }
                 if (outer.Positions.Count < 3) continue;
 
+                // 면 법선(Newell)을 기준으로 꼭짓점 법선을 정리합니다.
+                // 파일 법선이 0이거나 다각형 안에서 방향이 뒤섞이면 보간 중 법선이 0을 지나며 검게 보이므로,
+                // 유효하지 않으면 면 법선으로 대체하고 반대 방향이면 뒤집습니다.
+                var faceNormal = NewellNormal(outer.Positions);
+                bool hasFace = faceNormal.LengthSquared() > 0f;
+                if (hasFace) faceNormal = Vector3.Normalize(faceNormal);
+
                 int baseIndex = mb.VertexCount;
                 for (int i = 0; i < outer.Positions.Count; i++)
-                    mb.AddVertex(outer.Positions[i], outer.Normals[i]);
+                {
+                    var n = i < outer.Normals.Count ? outer.Normals[i] : Vector3.Zero;
+                    float len = n.Length();
+                    if (hasFace)
+                    {
+                        if (!(len > 1e-6f) || !Compat.IsFinite(len)) n = faceNormal;
+                        else
+                        {
+                            n /= len;
+                            float d = Vector3.Dot(n, faceNormal);
+                            if (d < 0f) { n = -n; d = -d; }
+                            if (d < 0.2f) n = faceNormal; // 면과 거의 수직인 법선은 잘못된 값으로 간주
+                        }
+                    }
+                    else if (!(len > 1e-6f)) n = Vector3.UnitZ;
+                    mb.AddVertex(outer.Positions[i], n);
+                }
 
                 if (!Polygon.Triangulate(outer.Positions, mb.Indices, baseIndex))
                     Stats.TriangulationFallbacks++;
