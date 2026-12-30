@@ -20,6 +20,8 @@ using Camera = HelixToolkit.Wpf.SharpDX.Camera;
 using Geometry3D = HelixToolkit.Wpf.SharpDX.Geometry3D;
 using MeshGeometry3D = HelixToolkit.Wpf.SharpDX.MeshGeometry3D;
 using PerspectiveCamera = HelixToolkit.Wpf.SharpDX.PerspectiveCamera;
+using OrthographicCamera = HelixToolkit.Wpf.SharpDX.OrthographicCamera;
+using ProjectionCamera = HelixToolkit.Wpf.SharpDX.ProjectionCamera;
 
 namespace RvmViewer.Wpf.ViewModels
 {
@@ -49,7 +51,7 @@ namespace RvmViewer.Wpf.ViewModels
         public MainViewModel()
         {
             EffectsManager = new DefaultEffectsManager();
-            Camera = new PerspectiveCamera
+            _camera = new PerspectiveCamera
             {
                 Position = new Point3D(10, -10, 10),
                 LookDirection = new Vector3D(-10, 10, -10),
@@ -85,6 +87,7 @@ namespace RvmViewer.Wpf.ViewModels
             ZoomExtentsCommand = new RelayCommand(ZoomExtents);
             ZoomSelectedCommand = new RelayCommand(ZoomSelected);
             ClearSelectionCommand = new RelayCommand(ClearSelection);
+            ToggleProjectionCommand = new RelayCommand(() => IsOrthographic = !IsOrthographic);
             CopyDiagnosticsCommand = new RelayCommand(CopyDiagnostics);
             OpenLogFolderCommand = new RelayCommand(OpenLogFolder);
             ExitCommand = new RelayCommand(() => Application.Current.Shutdown());
@@ -100,7 +103,27 @@ namespace RvmViewer.Wpf.ViewModels
         // ------------------------------------------------------------------ bindable state
 
         public IEffectsManager EffectsManager { get; }
-        public Camera Camera { get; }
+        private Camera _camera;
+        private bool _isOrthographic;
+
+        public Camera Camera
+        {
+            get { return _camera; }
+            private set { SetProperty(ref _camera, value); }
+        }
+
+        /// <summary>
+        /// 직교 투영 여부. 원근 투영에서는 팬할 때 가까운/먼 부재가 다르게 움직여(시차)
+        /// 회전하는 것처럼 보이므로, CAD 처럼 평행 이동을 원하면 직교 투영을 사용합니다.
+        /// </summary>
+        public bool IsOrthographic
+        {
+            get { return _isOrthographic; }
+            set
+            {
+                if (SetProperty(ref _isOrthographic, value)) SwitchProjection(value);
+            }
+        }
         public ObservableElement3DCollection SceneModels { get; } = new ObservableElement3DCollection();
         public ObservableCollection<NodeViewModel> RootNodes { get; } = new ObservableCollection<NodeViewModel>();
         public ObservableCollection<PropertyItem> Properties { get; } = new ObservableCollection<PropertyItem>();
@@ -180,6 +203,7 @@ namespace RvmViewer.Wpf.ViewModels
         public RelayCommand ZoomExtentsCommand { get; }
         public RelayCommand ZoomSelectedCommand { get; }
         public RelayCommand ClearSelectionCommand { get; }
+        public RelayCommand ToggleProjectionCommand { get; }
         public RelayCommand CopyDiagnosticsCommand { get; }
         public RelayCommand OpenLogFolderCommand { get; }
         public RelayCommand ExitCommand { get; }
@@ -428,19 +452,61 @@ namespace RvmViewer.Wpf.ViewModels
         /// </summary>
         public void UpdateClipPlanes()
         {
-            var pc = Camera as PerspectiveCamera;
+            var pc = Camera as ProjectionCamera;
             if (pc == null || !(_sceneRadius > 0)) return;
 
             double dist = (pc.Position - _sceneCenter).Length;
             double r = _sceneRadius * 1.05;
             double far = dist + r;
             // 모델 밖: 경계구 앞면까지, 모델 안: far의 1/5000 (24비트 깊이에서 수 mm 정밀도)
+            // 직교 투영은 깊이 정밀도가 거리와 무관하게 일정하므로 같은 식을 써도 충분합니다.
             double near = Math.Max(dist - r, far / 5000.0);
 
             // 매 프레임 값을 바꾸면 CameraChanged가 연쇄 발생하므로 여유를 두고 범위를 벗어날 때만 갱신
             // (near는 잘리지 않게 작게, far는 넉넉하게)
             if (pc.NearPlaneDistance > near || pc.NearPlaneDistance < near * 0.7) pc.NearPlaneDistance = near * 0.85;
             if (pc.FarPlaneDistance < far || pc.FarPlaneDistance > far * 1.5) pc.FarPlaneDistance = far * 1.2;
+        }
+
+        private const double DefaultFieldOfView = 45.0;
+
+        /// <summary>현재 보이는 범위를 유지하면서 원근 ↔ 직교 카메라를 교체합니다.</summary>
+        private void SwitchProjection(bool orthographic)
+        {
+            var old = Camera as ProjectionCamera;
+            if (old == null) return;
+
+            var look = old.LookDirection;
+            double dist = look.Length;
+            if (!(dist > 0)) return;
+            look /= dist;
+            var target = old.Position + old.LookDirection;   // Helix: Target = Position + LookDirection
+            double halfFov = DefaultFieldOfView * 0.5 * Math.PI / 180.0;
+
+            ProjectionCamera cam;
+            if (orthographic)
+            {
+                var pc = old as PerspectiveCamera;
+                double fov = pc != null ? pc.FieldOfView : DefaultFieldOfView;
+                double width = 2.0 * dist * Math.Tan(fov * 0.5 * Math.PI / 180.0);
+                // 직교 투영에서는 거리가 화면 크기에 영향을 주지 않으므로 카메라를 모델 밖으로 물려
+                // 앞쪽이 잘리지 않게 합니다.
+                double camDist = Math.Max(dist, _sceneRadius * 2.5);
+                cam = new OrthographicCamera { Width = width, Position = target - look * camDist, LookDirection = look * camDist };
+            }
+            else
+            {
+                var oc = old as OrthographicCamera;
+                double width = oc != null ? oc.Width : dist * 2 * Math.Tan(halfFov);
+                double camDist = width / (2.0 * Math.Tan(halfFov));
+                cam = new PerspectiveCamera { FieldOfView = DefaultFieldOfView, Position = target - look * camDist, LookDirection = look * camDist };
+            }
+            cam.UpDirection = old.UpDirection;
+            cam.NearPlaneDistance = old.NearPlaneDistance;
+            cam.FarPlaneDistance = old.FarPlaneDistance;
+            Camera = cam;
+            UpdateClipPlanes();
+            Log(orthographic ? "직교 투영으로 전환" : "원근 투영으로 전환");
         }
 
         private void ClearScene()

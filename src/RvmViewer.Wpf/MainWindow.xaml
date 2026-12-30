@@ -14,6 +14,7 @@
         <KeyBinding Key="F" Command="{Binding ZoomSelectedCommand}" />
         <KeyBinding Key="Home" Command="{Binding ZoomExtentsCommand}" />
         <KeyBinding Key="Escape" Command="{Binding ClearSelectionCommand}" />
+        <KeyBinding Key="O" Command="{Binding ToggleProjectionCommand}" />
     </Window.InputBindings>
 
     <DockPanel>
@@ -29,6 +30,7 @@
                 <MenuItem Header="전체 보기" InputGestureText="Home" Command="{Binding ZoomExtentsCommand}" />
                 <MenuItem Header="선택 항목 보기" InputGestureText="F" Command="{Binding ZoomSelectedCommand}" />
                 <MenuItem Header="선택 해제" InputGestureText="Esc" Command="{Binding ClearSelectionCommand}" />
+                <MenuItem Header="직교 투영" InputGestureText="O" IsCheckable="True" IsChecked="{Binding IsOrthographic}" />
                 <Separator />
                 <MenuItem Header="위 (평면도)" InputGestureText="U" Command="hx:ViewportCommands.TopView" CommandTarget="{Binding ElementName=Viewport}" />
                 <MenuItem Header="아래" InputGestureText="D" Command="hx:ViewportCommands.BottomView" CommandTarget="{Binding ElementName=Viewport}" />
@@ -51,6 +53,8 @@
                 <Separator />
                 <Button Content="전체 보기" Command="{Binding ZoomExtentsCommand}" />
                 <Button Content="선택 보기" Command="{Binding ZoomSelectedCommand}" />
+                <ToggleButton Content="직교 투영" IsChecked="{Binding IsOrthographic}"
+                              ToolTip="켜면 팬/회전 시 원근 왜곡 없이 평행하게 보입니다 (단축키 O)" />
                 <Separator />
                 <TextBlock Text="문자 인코딩 " VerticalAlignment="Center" />
                 <ComboBox Width="110" ItemsSource="{Binding Encodings}" SelectedItem="{Binding SelectedEncoding}"
